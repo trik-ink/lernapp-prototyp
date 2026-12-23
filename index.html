@@ -19,7 +19,7 @@ input:checked:before{transform:translateX(20px)}
 @media(max-width:390px){h1{font-size:21px}}
 @media(max-height:680px){main{padding:8px 16px}h1{margin:6px 0}canvas{margin:12px auto;width:min(100%,47vh)}}
 </style>
-<main><header><b>SCHREIBTEST · 02</b><span id="state">Online-Test</span></header>
+<main><header><b>SCHREIBTEST · 03</b><span id="state">Online-Test</span></header>
 <div class="row"><h1>Schreib ein <span id="goal">A</span></h1><label><input id="guide" type="checkbox" checked> Vorlage</label></div>
 <nav id="letters" aria-label="Buchstaben"></nav>
 <canvas width="800" height="800" aria-label="Schreibfeld"></canvas>
@@ -35,22 +35,60 @@ const preference='schreibtest.v2.vorlage'
 try{guide.checked=localStorage.getItem(preference)!=='aus'}catch{}
 guide.onchange=()=>{
  try{localStorage.setItem(preference,guide.checked?'an':'aus')}catch{}
+ $('msg').textContent=''
  draw()
 }
+function oval(){
+ const points=[]
+ for(const side of [1,-1])for(let i=0;i<=64;i++){
+  const t=i/64
+  points.push([400+side*900*t*(1-t),400+side*(580*t*t*(3-2*t)-290)])
+ }
+ return points
+}
 const paths={
- A:'M165 690 L400 110 L635 690 M250 480 H550',
- E:'M590 110 H210 V690 H590 M210 400 H530',
- H:'M190 110 V690 M610 110 V690 M190 400 H610',
- L:'M210 110 V690 H590',
- M:'M150 690 V110 L400 510 L650 110 V690',
- O:'M400 110 C700 110 700 690 400 690 C100 690 100 110 400 110 Z'
+ A:[[[165,690],[400,110],[635,690]],[[250,480],[550,480]]],
+ E:[[[590,110],[210,110],[210,690],[590,690]],[[210,400],[530,400]]],
+ H:[[[190,110],[190,690]],[[610,110],[610,690]],[[190,400],[610,400]]],
+ L:[[[210,110],[210,690],[590,690]]],
+ M:[[[150,690],[150,110],[400,510],[650,110],[650,690]]],
+ O:[oval()]
+}
+// Measure length in both directions, independent of writing speed.
+function fractionNear(lines,target,r){
+ let length=0,near=0
+ const inside=(x,y)=>target.some(line=>{
+  for(let i=0;i<line.length-1;i++){
+   const [a,b]=line[i],dx=line[i+1][0]-a,dy=line[i+1][1]-b
+   const t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)))
+   if((x-a-dx*t)**2+(y-b-dy*t)**2<=r*r+1e-7)return true
+  }
+  return false
+ })
+ for(const line of lines)for(let i=1;i<line.length;i++){
+  const [x,y]=line[i-1],dx=line[i][0]-x,dy=line[i][1]-y
+  const size=Math.hypot(dx,dy),n=Math.ceil(size/2)
+  length+=size
+  for(let j=0;j<n;j++){
+   const t=(j+.5)/n
+   if(inside(x+t*dx,y+t*dy))near+=size/n
+  }
+ }
+ return length?near/length:0
+}
+function traceFeedback(goal,bounds){
+ const ref=paths[goal],radius=10*c.width/c.getBoundingClientRect().width
+ if(bounds[1][1]<406)return 'Das ist ein '+goal+'! Schreib es noch grösser.'
+ if(fractionNear(strokes,ref,radius)<.9)return 'Bleib noch näher an der grauen Linie.'
+ if(fractionNear(ref,strokes,radius)<.9)return 'Fahr auch den Rest der grauen Linie nach.'
+ return ''
 }
 function draw(){
  ctx.clearRect(0,0,800,800);ctx.lineCap=ctx.lineJoin='round'
  ctx.lineWidth=2;ctx.strokeStyle='#ddd'
  for(let y of [110,690]){ctx.beginPath();ctx.moveTo(34,y);ctx.lineTo(766,y);ctx.stroke()}
  if(guide.checked){
-  ctx.strokeStyle='#d4d4d4';ctx.lineWidth=30;ctx.stroke(new Path2D(paths[$('goal').textContent]))
+  ctx.strokeStyle='#d4d4d4';ctx.lineWidth=30;for(const line of paths[$('goal').textContent]){ctx.beginPath();ctx.moveTo(...line[0]);for(const p of line)ctx.lineTo(...p);ctx.stroke()}
  }
  ctx.lineWidth=15;ctx.strokeStyle='#202020'
  for(let s of strokes){ctx.beginPath();ctx.moveTo(...s[0]);for(let p of s)ctx.lineTo(...p);ctx.stroke()}
@@ -124,6 +162,10 @@ $('check').onclick=()=>{
  let [[k,d],[,next]]=scores
  const flexible=k==='A'||k==='M'
  if(d>(flexible ? .235:.21)||next-d<(flexible ? .016:.023))return say('Ich bin unsicher. Versuch es noch einmal.')
+ if(guide.checked&&k===$('goal').textContent){
+  const hint=traceFeedback(k,bounds)
+  if(hint)return say(hint)
+ }
  say(k===$('goal').textContent?'Gut gemacht! Ich erkenne ein '+k+'.':'Ich sehe eher ein '+k+'. Versuch es noch einmal.')
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('state').textContent='Offline bereit'}).catch(()=>{$('state').textContent='Offline-Modus fehlt'})
