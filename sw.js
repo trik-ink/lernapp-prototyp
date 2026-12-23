@@ -1,6 +1,6 @@
-const key='schreibtest-01-'+self.registration.scope
+const key='schreibtest-02-'+self.registration.scope
 const home=new URL('index.html',self.registration.scope).href
-self.addEventListener('install',e=>e.waitUntil(caches.open(key).then(c=>c.add(home)).then(()=>self.skipWaiting())))
+self.addEventListener('install',e=>e.waitUntil(caches.open(key).then(c=>c.add(new Request(home,{cache:'reload'}))).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))
 self.addEventListener('fetch',e=>{
  if(e.request.mode==='navigate' && [home,self.registration.scope].includes(e.request.url.split('?')[0]))

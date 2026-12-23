@@ -10,9 +10,17 @@ button[aria-pressed=true],#check{background:#222;color:white;border-color:#222}
 canvas{display:block;background:white;outline:2px solid;border-radius:16px;width:min(100%,47vh,390px);height:auto;margin:20px auto 14px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 p{min-height:26px;margin:12px 0}
 footer{font-size:14px;color:#555;margin:18px auto}
+.row,label{display:flex;align-items:center;justify-content:space-between}
+label{gap:8px;min-height:44px;cursor:pointer;font-weight:600}
+input{appearance:none;-webkit-appearance:none;margin:0;width:48px;height:28px;border-radius:20px;background:#aaa;padding:3px}
+input:checked{background:#202020}
+input:before{content:"";display:block;width:22px;height:22px;background:white;border-radius:50%}
+input:checked:before{transform:translateX(20px)}
+@media(max-width:390px){h1{font-size:21px}}
+@media(max-height:680px){main{padding:8px 16px}h1{margin:6px 0}canvas{margin:12px auto;width:min(100%,47vh)}}
 </style>
-<main><header><b>SCHREIBTEST · 01</b><span id="state">Online-Test</span></header>
-<h1>Schreib ein <span id="goal">A</span></h1>
+<main><header><b>SCHREIBTEST · 02</b><span id="state">Online-Test</span></header>
+<div class="row"><h1>Schreib ein <span id="goal">A</span></h1><label><input id="guide" type="checkbox" checked> Vorlage</label></div>
 <nav id="letters" aria-label="Buchstaben"></nav>
 <canvas width="800" height="800" aria-label="Schreibfeld"></canvas>
 <p id="msg" role="status"></p>
@@ -22,17 +30,35 @@ footer{font-size:14px;color:#555;margin:18px auto}
 const $=id=>document.getElementById(id), c=document.querySelector('canvas'),ctx=c.getContext('2d')
 const shapes={A:'09 50 99|27 87',E:'90 00 09 99|05 75',H:'00 09|90 99|05 95',L:'00 09 99',M:'09 00 56 90 99',O:'50 20 02 07 29 79 97 92 70 50'}
 let strokes=[],pointer=null
+const guide=$('guide')
+const preference='schreibtest.v2.vorlage'
+try{guide.checked=localStorage.getItem(preference)!=='aus'}catch{}
+guide.onchange=()=>{
+ try{localStorage.setItem(preference,guide.checked?'an':'aus')}catch{}
+ draw()
+}
+const paths={
+ A:'M165 690 L400 110 L635 690 M250 480 H550',
+ E:'M590 110 H210 V690 H590 M210 400 H530',
+ H:'M190 110 V690 M610 110 V690 M190 400 H610',
+ L:'M210 110 V690 H590',
+ M:'M150 690 V110 L400 510 L650 110 V690',
+ O:'M400 110 C700 110 700 690 400 690 C100 690 100 110 400 110 Z'
+}
 function draw(){
  ctx.clearRect(0,0,800,800);ctx.lineCap=ctx.lineJoin='round'
  ctx.lineWidth=2;ctx.strokeStyle='#ddd'
  for(let y of [110,690]){ctx.beginPath();ctx.moveTo(34,y);ctx.lineTo(766,y);ctx.stroke()}
+ if(guide.checked){
+  ctx.strokeStyle='#d4d4d4';ctx.lineWidth=30;ctx.stroke(new Path2D(paths[$('goal').textContent]))
+ }
  ctx.lineWidth=15;ctx.strokeStyle='#202020'
  for(let s of strokes){ctx.beginPath();ctx.moveTo(...s[0]);for(let p of s)ctx.lineTo(...p);ctx.stroke()}
 }
 function reset(){pointer=null;strokes=[];draw();$('msg').textContent=''}
 for(let letter in shapes){
  let b=document.createElement('button');b.textContent=letter;$('letters').append(b)
- b.onclick=()=>{for(let el of $('letters').children)el.setAttribute('aria-pressed',el===b);$('goal').textContent=letter;reset()}
+ b.onclick=()=>{if(b.getAttribute('aria-pressed')==='true')return;for(let el of $('letters').children)el.setAttribute('aria-pressed',el===b);$('goal').textContent=letter;reset()}
 }
 $('letters').firstChild.click()
 function add(e){
@@ -57,9 +83,31 @@ function sample(lines){
  return {out,bounds}
 }
 const templates=Object.entries(shapes).map(([k,s])=>[k,sample(s.split('|').map(l=>l.split(' ').map(p=>Array.from(p,Number)))).out])
+// Compare each letter against its best matching variant, independent of the goal.
+const variants={A:[],M:[],H:[]}
+for(const y of [.4,.5,.63])variants.H.push(sample([[[0,0],[0,1]],[[1,0],[1,1]],[[0,y],[1,y]]]).out)
+for(const y of [.42,.62,.78]){
+ const edge=(1-y)/2
+ for(const [left,right] of [[0,0],[.14,.14],[.32,.32],[.36,.05],[.05,.36],[.5,.18],[.18,.5]]){
+  variants.A.push(sample([[[0,1],[.5,0],[1,1]],[[edge-left,y],[1-edge+right,y]]]).out)
+ }
+}
+for(const x of [.34,.5,.66])for(const y of [.38,.67,.97]){
+ for(const [a,b] of [[0,0],[.14,.14],[.04,.18],[.18,.04]]){
+  variants.M.push(sample([[[0,1],[a,0],[x,y],[1-b,0],[1,1]]]).out)
+ }
+}
 function distance(a,b){
  let sum=0
- for(let [x,y] of a){let d=2;for(let [u,v] of b)d=Math.min(d,(u-x)**2+(v-y)**2);sum+=Math.sqrt(d)}
+ for(let i=0;i<a.length;i++){
+  const x=a[i][0],y=a[i][1]
+  let d=2
+  for(let j=0;j<b.length;j++){
+   const dx=b[j][0]-x,dy=b[j][1]-y
+   d=Math.min(d,dx*dx+dy*dy)
+  }
+  sum+=Math.sqrt(d)
+ }
  return sum/a.length
 }
 $('check').onclick=()=>{
@@ -67,9 +115,15 @@ $('check').onclick=()=>{
  if(!strokes.length)return say('Schreib zuerst ins Feld.')
  let {out,bounds}=sample(strokes)
  if(bounds.some(b=>b[1]<60))return say('Versuch es etwas grösser.')
- let scores=templates.map(([k,t])=>[k,distance(out,t)+distance(t,out)]).sort((a,b)=>a[1]-b[1])
+ let cost=t=>distance(out,t)+distance(t,out)
+ let scores=templates.map(([k,t])=>{
+  let score=cost(t)
+  for(const v of variants[k]||[])score=Math.min(score,cost(v)+.006)
+  return [k,score]
+ }).sort((a,b)=>a[1]-b[1])
  let [[k,d],[,next]]=scores
- if(d>.21||next-d<.023)return say('Ich bin unsicher. Versuch es noch einmal.')
+ const flexible=k==='A'||k==='M'
+ if(d>(flexible ? .235:.21)||next-d<(flexible ? .016:.023))return say('Ich bin unsicher. Versuch es noch einmal.')
  say(k===$('goal').textContent?'Gut gemacht! Ich erkenne ein '+k+'.':'Ich sehe eher ein '+k+'. Versuch es noch einmal.')
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('state').textContent='Offline bereit'}).catch(()=>{$('state').textContent='Offline-Modus fehlt'})
