@@ -1,288 +1,79 @@
-<!doctype html><html lang="de-CH"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes"><title>Schreibtest</title>
+<!doctype html>
+<html lang="de-CH"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#f5f5f5">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon.png">
+<title>Schreibtest · 09</title>
 <style>
-body{font:17px system-ui;color:#202020;margin:0;background:#fafafa;text-align:center}
-main{max-width:520px;margin:auto;padding:18px}
-header,nav{display:flex;align-items:center;justify-content:space-between;gap:6px}
-header{font-size:13px;border-bottom:1px solid #ccc;padding-bottom:14px;color:#555}
-h1{font-size:26px;margin:18px 0}
-button{font:600 18px system-ui;padding:12px 6px;background:white;color:inherit;border:1px solid #aaa;border-radius:12px;flex:1;touch-action:manipulation}
-button[aria-pressed=true],#check{background:#222;color:white;border-color:#222}
-canvas{display:block;background:white;outline:2px solid;border-radius:16px;width:min(100%,47vh,390px);height:auto;margin:20px auto 14px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-p{min-height:26px;margin:12px 0}
-footer{font-size:14px;color:#555;margin:18px auto}
-.row,label{display:flex;align-items:center;justify-content:space-between}
-label{gap:8px;min-height:44px;cursor:pointer;font-weight:600}
-#guide{appearance:none;-webkit-appearance:none;margin:0;width:48px;height:28px;border-radius:20px;background:#aaa;padding:3px}
-#guide:checked{background:#202020}
-#guide:before{content:"";display:block;width:22px;height:22px;background:white;border-radius:50%}
-#guide:checked:before{transform:translateX(20px)}
-@media(max-width:390px){h1{font-size:21px}}
-@media(max-height:680px){main{padding:8px 16px}h1{margin:6px 0}canvas{margin:12px auto;width:min(100%,47vh)}}
-#settings{margin:12px auto 0;max-width:390px}
-#settings div{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#555}
-#amount{font-weight:700;font-size:17px;color:#222}
-#tolerance{display:block;width:100%;height:44px;accent-color:#222;margin:0;cursor:pointer;touch-action:pan-y}
-#tolerance::-webkit-slider-thumb{transform:scale(1.4)}
-canvas{margin-top:6px;width:min(100%,calc(100svh - 425px),390px);min-width:min(230px,100%)}
-@media(max-height:680px){canvas{width:min(100%,max(215px,calc(100svh - 365px)))}}
-#modes{margin:0 0 10px}
-#modes button{padding:4px 0;font-size:13px}
-#modes svg{display:block;width:38px;height:38px;margin:auto}
-h1{margin:10px 0}
-</style>
-<main><header><b>SCHREIBTEST · 07</b><span id="state">Online-Test</span></header>
-<div class="row"><h1>Schreib ein <span id="goal">A</span></h1><label><input id="guide" type="checkbox" checked> Vorlage</label></div>
-<nav id="modes" aria-label="Schriftart und Gross- oder Kleinschreibung"></nav>
-<nav id="letters" aria-label="Buchstaben"></nav>
-<section id="settings" aria-label="Schwierigkeit">
-<div><span>Leicht</span><output id="amount" for="tolerance"></output><span>Schwer</span></div>
-<input id="tolerance" type="range" min="1" max="3" step="1" value="1" aria-label="Schwierigkeit beim Nachfahren">
-</section>
-<canvas width="800" height="800" aria-label="Schreibfeld"></canvas>
-<p id="msg" role="status"></p>
-<nav><button id="undo">Zurück</button><button id="clearAll">Löschen</button><button id="check">Prüfen</button></nav>
-<footer>Schreib mit dem Finger oder Stift. Deine Striche bleiben auf diesem Gerät und verschwinden beim Neuladen.</footer></main>
-<script>
-const $=id=>document.getElementById(id), c=document.querySelector('canvas'),ctx=c.getContext('2d')
-const shapes={A:'09 50 99|27 87',E:'90 00 09 99|05 75',H:'00 09|90 99|05 95',L:'00 09 99',M:'09 00 56 90 99',O:'50 20 02 07 29 79 97 92 70 50'}
-let strokes=[],pointer=null
-const guide=$('guide')
-const preference='schreibtest.v2.vorlage'
-try{guide.checked=localStorage.getItem(preference)!=='aus'}catch{}
-const slider=$('tolerance'), toleranceKey='schreibtest.trace.level3'
-const levels=[
- {name:'Leicht',px:30,coverage:.75},
- {name:'Mittel',px:17.5,coverage:.825},
- {name:'Schwer',px:10,coverage:.90}
-]
-const level=()=>levels[Number(slider.value)-1]
-slider.value='1'
-try{
- const saved=Number(localStorage.getItem(toleranceKey))
- if(Number.isInteger(saved)&&saved>=1&&saved<=3)slider.value=String(saved)
-}catch{}
-function refreshControls(){
- slider.disabled=!guide.checked
- $('settings').hidden=!guide.checked
- $('amount').textContent='Stufe '+slider.value+' · '+level().name
- slider.setAttribute('aria-valuetext',$('amount').textContent)
- $('msg').textContent=''
+*{box-sizing:border-box}[hidden]{display:none!important}
+:root{font:16px system-ui,sans-serif;color:#222;background:#f5f5f5}
+body,h1,h2,p{margin:0}button{font:600 16px system-ui;color:inherit;background:white;border:1px solid #c9c9c9;border-radius:10px;min-height:44px;cursor:pointer;touch-action:manipulation}
+button[aria-pressed=true],#start{background:#222;color:white;border-color:#222}
+button:focus-visible{outline:3px solid #547da3;outline-offset:2px}
+button:disabled{color:#888;cursor:default;background:#efefef}
+#home{max-width:630px;margin:9vh auto;padding:20px}
+#home h1{font-size:30px;margin:22px 0}
+#home nav{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#home button{height:130px;font-size:22px}#home small{display:block;font-size:14px;font-weight:400;margin-top:8px}
+.brand{font-weight:700;font-size:13px;letter-spacing:.04em}#offline{font-size:12px;color:#666}
+#app{height:100vh;height:100dvh;display:grid;grid-template-columns:clamp(300px,34vw,420px) minmax(0,1fr)}
+aside{background:white;border-right:1px solid #ccc;padding:18px;overflow:auto;overscroll-behavior:contain}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h2{font-size:14px;margin:16px 0 7px;color:#555}
+.group{display:grid;gap:5px}
+.three{grid-template-columns:repeat(3,1fr)}
+#cats button,#order button,#levels button{font-size:14px;padding:4px}
+#modes{grid-template-columns:repeat(4,1fr)}
+#modes button{font-size:11px;padding:4px 1px}
+#modes svg{display:block;width:35px;height:35px;margin:auto}
+#grid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+#grid button{font-size:21px;min-width:0;padding:0}
+#order{grid-template-columns:1fr 1fr}
+#guideRow{min-height:44px;font-weight:600;margin:10px 0 0}
+#guide{appearance:none;-webkit-appearance:none;width:48px;height:29px;border-radius:30px;background:#aaa;padding:3px;cursor:pointer}
+#guide:checked{background:#222}#guide:before{content:"";display:block;background:white;border-radius:50%;width:23px;height:23px}#guide:checked:before{transform:translateX(19px)}
+#work{min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px 18px 18px}
+header{width:100%;display:grid;grid-template-columns:44px 1fr 44px;align-items:center}
+header h1{font-size:clamp(22px,2.6vw,32px);text-align:center}
+#exit,#menu,#close{font-size:25px;width:44px;border-radius:50%;padding:0}
+#menu{visibility:hidden}#close{display:none}
+#pad{width:100%;min-height:0;flex:1;display:grid;place-items:center;container-type:size}
+canvas{display:block;width:min(100cqw,100cqh,760px);aspect-ratio:1;height:auto;background:white;box-shadow:0 0 0 2px #bababa;border-radius:16px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+@supports not (width:1cqh){canvas{width:min(100%,65vh)}}
+#msg{height:2.6em;text-align:center;display:grid;place-items:center;font-size:16px}
+.success canvas{box-shadow:0 0 0 3px #5b9a70}.success #msg{color:#236b3c;font-weight:650}
+#clear{min-width:180px;padding:0 20px}
+#shade{position:fixed;inset:0;background:#0006;z-index:2}
+@media(max-height:800px){aside{padding:12px 16px}h2{margin:10px 0 5px}#grid button{min-height:39px}#work{gap:8px;padding:10px 14px}}
+@media(max-width:740px),(max-height:500px){
+ #app{display:block}#work{height:100%;padding:10px;gap:9px}
+ #menu{visibility:visible}#close{display:block}
+ aside{display:none;position:fixed;inset:0 auto 0 0;width:min(94vw,385px);z-index:3;padding:12px}
+ aside.open{display:block}#offline{display:none}
 }
-refreshControls()
-slider.oninput=refreshControls
-slider.onchange=()=>{
- refreshControls()
- try{localStorage.setItem(toleranceKey,slider.value)}catch{}
+@media(max-height:500px) and (orientation:landscape){
+ #work{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,58%);grid-template-rows:auto 1fr auto}
+ #pad{grid-column:2;grid-row:1/4;height:100%}#clear{min-width:0;grid-column:1}
 }
-guide.onchange=()=>{
- refreshControls()
- try{localStorage.setItem(preference,guide.checked?'an':'aus')}catch{}
- $('msg').textContent=''
- draw()
-}
-function oval(){
- const points=[]
- for(const side of [1,-1])for(let i=0;i<=64;i++){
-  const t=i/64
-  points.push([400+side*900*t*(1-t),400+side*(580*t*t*(3-2*t)-290)])
- }
- return points
-}
-const paths={
- A:[[[165,690],[400,110],[635,690]],[[250,480],[550,480]]],
- E:[[[590,110],[210,110],[210,690],[590,690]],[[210,400],[530,400]]],
- H:[[[190,110],[190,690]],[[610,110],[610,690]],[[190,400],[610,400]]],
- L:[[[210,110],[210,690],[590,690]]],
- M:[[[150,690],[150,110],[400,510],[650,110],[650,690]]],
- O:[oval()]
-}
-// Sample cubic curves for drawing and measuring against the same centreline.
-function curves(d){
- return d.trim().split(/M/).slice(1).map(part=>{
-  const tokens=part.trim().split(/\s+/)
-  const point=()=>[Number(tokens.shift()),Number(tokens.shift())]
-  const line=[point()]
-  while(tokens.length){
-   if(tokens.shift()==='L'){line.push(point());continue}
-   const a=line.at(-1),b=point(),c=point(),d=point()
-   for(let j=1;j<=32;j++){
-    const t=j/32,u=1-t
-    line.push([0,1].map(i=>a[i]*u**3+3*b[i]*u*u*t+3*c[i]*u*t*t+d[i]*t**3))
-   }
-  }
-  return line
- })
-}
-const lower={
- a:curves('M 552 420 C 490 270 230 310 230 515 C 230 720 490 750 552 610 M 552 340 L 552 690'),
- e:curves('M 224 506 L 567 506 C 567 269 224 275 224 509 C 224 697 435 743 551 619'),
- h:curves('M 240 110 L 240 690 M 240 490 C 260 300 555 276 555 483 L 555 690'),
- l:curves('M 370 110 L 370 610 C 370 676 399 690 470 690'),
- m:curves('M 115 340 L 115 690 M 115 480 C 125 300 400 280 400 473 L 400 690 M 400 480 C 410 300 685 280 685 473 L 685 690'),
- o:curves('M 400 340 C 620 340 620 690 400 690 C 180 690 180 340 400 340')
-}
-const scriptUpper={
- A:curves('M 62 606 C 89 760 190 694 284 511 L 500 110 L 525 602 C 530 731 630 706 714 552 M 157 478 C 240 451 437 449 600 467'),
- E:curves('M 584 232 C 633 29 202 100 299 321 C 350 435 472 346 389 345 C 149 343 74 685 358 690 C 500 692 605 608 661 524'),
- H:curves('M 77 239 C 182 45 365 45 300 253 L 166 690 M 126 466 C 229 399 516 441 585 361 M 634 110 L 499 597 C 457 748 627 701 723 536'),
- L:curves('M 111 474 C 366 477 683 104 468 110 C 302 115 374 661 169 686 C 39 701 131 552 339 634 C 531 711 604 726 722 536'),
- M:curves('M 35 265 C 134 77 260 46 227 235 L 100 690 L 254 119 L 340 630 L 650 117 L 541 596 C 509 744 681 703 760 524'),
- O:curves('M 517 133 C 298 16 21 635 304 687 C 597 742 768 158 517 133 C 405 117 399 336 712 240')
-}
-const scriptLower={
- a:curves('M 80 590 C 207 512 272 298 458 352 C 241 262 106 678 290 687 C 417 705 493 485 528 340 L 464 600 C 425 750 594 686 713 521'),
- e:curves('M 74 588 C 246 514 501 506 497 396 C 490 255 224 377 254 560 C 284 751 539 720 707 521'),
- h:curves('M 62 595 C 322 417 506 110 388 110 C 287 110 257 404 166 690 C 211 511 365 302 480 350 C 603 398 414 663 519 686 C 580 699 662 601 728 522'),
- l:curves('M 117 602 C 394 406 611 110 476 110 C 343 110 180 679 378 689 C 484 694 590 601 669 520'),
- m:curves('M 26 572 C 147 419 199 270 173 385 L 99 689 C 155 421 409 185 353 478 L 307 689 C 380 407 624 191 563 485 C 508 749 613 734 764 523'),
- o:curves('M 77 570 C 227 472 273 315 426 345 C 218 312 131 686 326 690 C 528 695 621 355 426 345 C 332 345 411 529 689 412')
-}
-const forms=[paths,lower,scriptUpper,scriptLower]
-let mode=0
-function current(){return forms[mode]}
-// Measure length in both directions, independent of writing speed.
-function fractionNear(lines,target,r){
- let length=0,near=0
- const inside=(x,y)=>target.some(line=>{
-  for(let i=0;i<line.length-1;i++){
-   const [a,b]=line[i],dx=line[i+1][0]-a,dy=line[i+1][1]-b
-   const t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)))
-   if((x-a-dx*t)**2+(y-b-dy*t)**2<=r*r+1e-7)return true
-  }
-  return false
- })
- for(const line of lines)for(let i=1;i<line.length;i++){
-  const [x,y]=line[i-1],dx=line[i][0]-x,dy=line[i][1]-y
-  const size=Math.hypot(dx,dy),n=Math.ceil(size/2)
-  length+=size
-  for(let j=0;j<n;j++){
-   const t=(j+.5)/n
-   if(inside(x+t*dx,y+t*dy))near+=size/n
-  }
- }
- return length?near/length:0
-}
-function traceFeedback(goal,bounds){
- const ref=current()[goal],radius=level().px*c.width/c.getBoundingClientRect().width
- if(bounds[1][1]<.7*sample(ref).bounds[1][1])return 'Das ist ein '+goal+'! Schreib es noch grösser.'
- if(fractionNear(strokes,ref,radius)<level().coverage)return 'Bleib noch näher an der grauen Linie.'
- if(fractionNear(ref,strokes,radius)<level().coverage)return 'Fahr auch den Rest der grauen Linie nach.'
- return ''
-}
-function draw(){
- ctx.clearRect(0,0,800,800);ctx.lineCap=ctx.lineJoin='round'
- ctx.lineWidth=2;ctx.strokeStyle='#ddd'
- for(let y of (mode%2?[110,340,690]:[110,690])){ctx.beginPath();ctx.moveTo(34,y);ctx.lineTo(766,y);ctx.stroke()}
- if(guide.checked){
-  ctx.strokeStyle='#d4d4d4';ctx.lineWidth=30;for(const line of current()[$('goal').textContent]){ctx.beginPath();ctx.moveTo(...line[0]);for(const p of line)ctx.lineTo(...p);ctx.stroke()}
- }
- ctx.lineWidth=20;ctx.strokeStyle='#202020'
- for(let s of strokes){ctx.beginPath();ctx.moveTo(...s[0]);for(let p of s)ctx.lineTo(...p);ctx.stroke()}
-}
-function reset(){pointer=null;strokes=[];draw();$('msg').textContent=''}
-const modeNames=['Druckschrift gross','Druckschrift klein','Schreibschrift gross','Schreibschrift klein']
-function chooseMode(i){
- const letter=$('goal').textContent.toUpperCase()
- mode=i
- for(const [n,b] of Array.from($('modes').children).entries())b.setAttribute('aria-pressed',n===i)
- const keys=Object.keys(current())
- Array.from($('letters').children).forEach((b,n)=>{
-  b.textContent=keys[n]
-  b.setAttribute('aria-pressed',keys[n].toUpperCase()===letter)
- })
- $('goal').textContent=i%2?letter.toLowerCase():letter
- reset()
-}
-forms.forEach((set,i)=>{
- const b=document.createElement('button')
- b.setAttribute('aria-label',modeNames[i])
- const d=(set.A||set.a).map(line=>'M'+line.map(p=>p.map(Math.round).join(' ')).join(' L')).join(' ')
- b.innerHTML='<svg aria-hidden="true" viewBox="0 0 800 800"><path d="'+d+'" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="44" fill="none"/></svg>'+(i<2?'Druck':'Schreib')
- b.onclick=()=>{if(i!==mode)chooseMode(i)}
- $('modes').append(b)
-})
-for(let letter in shapes){
- let b=document.createElement('button');b.textContent=letter;$('letters').append(b)
- b.onclick=()=>{if(b.getAttribute('aria-pressed')==='true')return;for(let el of $('letters').children)el.setAttribute('aria-pressed',el===b);$('goal').textContent=b.textContent;reset()}
-}
-chooseMode(0)
-function add(e){
- if(e.pointerId!==pointer)return
- let r=c.getBoundingClientRect()
- strokes.at(-1).push([(e.clientX-r.left)*800/r.width,(e.clientY-r.top)*800/r.height]);draw()
-}
-c.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;c.setPointerCapture(pointer);$('msg').textContent='';strokes.push([]);add(e)}
-c.onpointermove=add
-c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{if(e.pointerId===pointer)pointer=null}
-$('clearAll').onclick=reset
-$('undo').onclick=()=>{pointer=null;strokes.pop();draw();$('msg').textContent=''}
-function sample(lines){
- let points=lines.flat(),bounds=[0,1].map(i=>{let values=points.map(p=>p[i]);let low=Math.min(...values);return [low,Math.max(...values)-low]})
- let norm=p=>p.map((v,i)=>(v-bounds[i][0])/(bounds[i][1]||1))
- let out=[]
- for(let line of lines){
- let a=norm(line[0]);out.push(a)
- for(let p of line.slice(1)){let b=norm(p),dx=b[0]-a[0],dy=b[1]-a[1],n=Math.ceil(Math.hypot(dx,dy)*32)
- for(let j=1;j<=n;j++)out.push([a[0]+dx*j/n,a[1]+dy*j/n]);a=b}
- }
- return {out,bounds}
-}
-const templates=Object.entries(shapes).map(([k,s])=>[k,sample(s.split('|').map(l=>l.split(' ').map(p=>Array.from(p,Number)))).out])
-const matchSets=forms.map((set,i)=>i===0?templates:Object.entries(set).map(([key,lines])=>[key,sample(lines).out]))
-// Compare each letter against its best matching variant, independent of the goal.
-const variants={A:[],M:[],H:[]}
-for(const y of [.4,.5,.63])variants.H.push(sample([[[0,0],[0,1]],[[1,0],[1,1]],[[0,y],[1,y]]]).out)
-for(const y of [.42,.62,.78]){
- const edge=(1-y)/2
- for(const [left,right] of [[0,0],[.14,.14],[.32,.32],[.36,.05],[.05,.36],[.5,.18],[.18,.5]]){
-  variants.A.push(sample([[[0,1],[.5,0],[1,1]],[[edge-left,y],[1-edge+right,y]]]).out)
- }
-}
-for(const x of [.34,.5,.66])for(const y of [.38,.67,.97]){
- for(const [a,b] of [[0,0],[.14,.14],[.04,.18],[.18,.04]]){
-  variants.M.push(sample([[[0,1],[a,0],[x,y],[1-b,0],[1,1]]]).out)
- }
-}
-function distance(a,b){
- let sum=0
- for(let i=0;i<a.length;i++){
-  const x=a[i][0],y=a[i][1]
-  let d=2
-  for(let j=0;j<b.length;j++){
-   const dx=b[j][0]-x,dy=b[j][1]-y
-   d=Math.min(d,dx*dx+dy*dy)
-  }
-  sum+=Math.sqrt(d)
- }
- return sum/a.length
-}
-$('check').onclick=()=>{
- let say=t=>$('msg').textContent=t
- if(!strokes.length)return say('Schreib zuerst ins Feld.')
- let {out,bounds}=sample(strokes)
- if(bounds[1][1]<60||bounds[0][1]<60&&mode!==1)return say('Versuch es etwas grösser.')
- if(mode===1&&bounds[0][1]<.13*bounds[1][1]){
-  const length=strokes.reduce((sum,line)=>line.reduce((n,p,i)=>i?n+Math.hypot(p[0]-line[i-1][0],p[1]-line[i-1][1]):n,sum),0)
-  if(length<bounds[1][1]*.85||length>bounds[1][1]*1.7)return say('Versuch einen geraden Strich.')
-  if($('goal').textContent!=='l')return say('Ich sehe eher ein l. Versuch es noch einmal.')
-  if(guide.checked){const hint=traceFeedback('l',bounds);if(hint)return say(hint)}
-  return say('Gut gemacht! Ich erkenne ein l.')
- }
- if(bounds[0][1]<1)return say('Versuch es etwas grösser.')
- let cost=t=>distance(out,t)+distance(t,out)
- let scores=matchSets[mode].map(([k,t])=>{
-  let score=cost(t)
-  for(const v of (mode===0?variants[k]||[]:[]))score=Math.min(score,cost(v)+.006)
-  return [k,score]
- }).sort((a,b)=>a[1]-b[1])
- let [[k,d],[,next]]=scores
- const flexible=k==='A'||k==='M'
- if(d>(flexible ? .235:.21)||next-d<(flexible ? .016:.023))return say('Ich bin unsicher. Versuch es noch einmal.')
- if(guide.checked&&k===$('goal').textContent){
-  const hint=traceFeedback(k,bounds)
-  if(hint)return say(hint)
- }
- say(k===$('goal').textContent?'Gut gemacht! Ich erkenne ein '+k+'.':'Ich sehe eher ein '+k+'. Versuch es noch einmal.')
-}
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('state').textContent='Offline bereit'}).catch(()=>{$('state').textContent='Offline-Modus fehlt'})
-</script></html>
+</style></head><body>
+<section id="home"><div class="row"><span class="brand">LERNAPP · 09</span><span id="homeOffline"></span></div><h1>Was möchtest du üben?</h1><nav>
+<button id="start">Schreiben<small>Buchstaben, Zahlen &amp; Zeichen</small></button>
+<button disabled>Wörter<small>Später</small></button><button disabled>Rechnen<small>Später</small></button><button disabled>Quiz<small>Später</small></button>
+</nav></section>
+<main id="app" hidden>
+<div id="shade" hidden></div>
+<aside id="panel" aria-label="Übungsauswahl">
+<div class="row"><span class="brand">SCHREIBTEST · 09</span><span id="offline">Prototyp</span><button id="close" aria-label="Menü schliessen">×</button></div>
+<h2>Kategorie</h2><nav id="cats" class="group three"></nav>
+<section id="styleSection"><h2>Schreibweise</h2><nav id="modes" class="group"></nav></section>
+<h2 id="category">Buchstaben</h2><nav id="grid" aria-label="Zeichen auswählen"></nav>
+<h2>Reihenfolge</h2><nav id="order" class="group"></nav>
+<label id="guideRow" class="row">Vorlage anzeigen<input id="guide" type="checkbox" checked></label>
+<section id="difficulty"><h2>Schwierigkeit</h2><nav id="levels" class="group three"></nav></section>
+</aside>
+<section id="work"><header><button id="menu" aria-label="Auswahl öffnen" aria-expanded="false">☰</button><h1 id="task">Schreib A</h1><button id="exit" aria-label="Zur Spieleauswahl">×</button></header>
+<div id="pad"><canvas id="paper" width="800" height="800" aria-label="Schreibfeld"></canvas></div>
+<p id="msg" role="status"></p><button id="clear">Löschen</button>
+</section></main>
+<script src="./glyphs.js"></script><script src="./recognition.js"></script><script src="./app.js"></script>
+</body></html>
