@@ -1,4 +1,4 @@
-const key='schreibtest-03-'+self.registration.scope
+const key='schreibtest-04-'+self.registration.scope
 const home=new URL('index.html',self.registration.scope).href
 self.addEventListener('install',e=>e.waitUntil(caches.open(key).then(c=>c.add(new Request(home,{cache:'reload'}))).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))
