@@ -23,15 +23,20 @@ label{gap:8px;min-height:44px;cursor:pointer;font-weight:600}
 #amount{font-weight:700;font-size:17px;color:#222}
 #tolerance{display:block;width:100%;height:44px;accent-color:#222;margin:0;cursor:pointer;touch-action:pan-y}
 #tolerance::-webkit-slider-thumb{transform:scale(1.4)}
-canvas{margin-top:6px;width:min(100%,calc(100svh - 355px),390px);min-width:min(230px,100%)}
-@media(max-height:680px){canvas{width:min(100%,max(215px,calc(100svh - 295px)))}}
+canvas{margin-top:6px;width:min(100%,calc(100svh - 425px),390px);min-width:min(230px,100%)}
+@media(max-height:680px){canvas{width:min(100%,max(215px,calc(100svh - 365px)))}}
+#modes{margin:0 0 10px}
+#modes button{padding:4px 0;font-size:13px}
+#modes svg{display:block;width:38px;height:38px;margin:auto}
+h1{margin:10px 0}
 </style>
-<main><header><b>SCHREIBTEST · 05</b><span id="state">Online-Test</span></header>
+<main><header><b>SCHREIBTEST · 07</b><span id="state">Online-Test</span></header>
 <div class="row"><h1>Schreib ein <span id="goal">A</span></h1><label><input id="guide" type="checkbox" checked> Vorlage</label></div>
+<nav id="modes" aria-label="Schriftart und Gross- oder Kleinschreibung"></nav>
 <nav id="letters" aria-label="Buchstaben"></nav>
 <section id="settings" aria-label="Schwierigkeit">
 <div><span>Leicht</span><output id="amount" for="tolerance"></output><span>Schwer</span></div>
-<input id="tolerance" type="range" min="1" max="5" step="1" value="1" aria-label="Schwierigkeit beim Nachfahren">
+<input id="tolerance" type="range" min="1" max="3" step="1" value="1" aria-label="Schwierigkeit beim Nachfahren">
 </section>
 <canvas width="800" height="800" aria-label="Schreibfeld"></canvas>
 <p id="msg" role="status"></p>
@@ -44,19 +49,17 @@ let strokes=[],pointer=null
 const guide=$('guide')
 const preference='schreibtest.v2.vorlage'
 try{guide.checked=localStorage.getItem(preference)!=='aus'}catch{}
-const slider=$('tolerance'), toleranceKey='schreibtest.trace.level'
+const slider=$('tolerance'), toleranceKey='schreibtest.trace.level3'
 const levels=[
- {name:'Sehr leicht',px:40,coverage:.65},
  {name:'Leicht',px:30,coverage:.75},
- {name:'Mittel',px:20,coverage:.80},
- {name:'Schwer',px:15,coverage:.85},
- {name:'Profi',px:10,coverage:.90}
+ {name:'Mittel',px:17.5,coverage:.825},
+ {name:'Schwer',px:10,coverage:.90}
 ]
 const level=()=>levels[Number(slider.value)-1]
 slider.value='1'
 try{
  const saved=Number(localStorage.getItem(toleranceKey))
- if(Number.isInteger(saved)&&saved>=1&&saved<=5)slider.value=String(saved)
+ if(Number.isInteger(saved)&&saved>=1&&saved<=3)slider.value=String(saved)
 }catch{}
 function refreshControls(){
  slider.disabled=!guide.checked
@@ -93,6 +96,50 @@ const paths={
  M:[[[150,690],[150,110],[400,510],[650,110],[650,690]]],
  O:[oval()]
 }
+// Sample cubic curves for drawing and measuring against the same centreline.
+function curves(d){
+ return d.trim().split(/M/).slice(1).map(part=>{
+  const tokens=part.trim().split(/\s+/)
+  const point=()=>[Number(tokens.shift()),Number(tokens.shift())]
+  const line=[point()]
+  while(tokens.length){
+   if(tokens.shift()==='L'){line.push(point());continue}
+   const a=line.at(-1),b=point(),c=point(),d=point()
+   for(let j=1;j<=32;j++){
+    const t=j/32,u=1-t
+    line.push([0,1].map(i=>a[i]*u**3+3*b[i]*u*u*t+3*c[i]*u*t*t+d[i]*t**3))
+   }
+  }
+  return line
+ })
+}
+const lower={
+ a:curves('M 552 420 C 490 270 230 310 230 515 C 230 720 490 750 552 610 M 552 340 L 552 690'),
+ e:curves('M 224 506 L 567 506 C 567 269 224 275 224 509 C 224 697 435 743 551 619'),
+ h:curves('M 240 110 L 240 690 M 240 490 C 260 300 555 276 555 483 L 555 690'),
+ l:curves('M 370 110 L 370 610 C 370 676 399 690 470 690'),
+ m:curves('M 115 340 L 115 690 M 115 480 C 125 300 400 280 400 473 L 400 690 M 400 480 C 410 300 685 280 685 473 L 685 690'),
+ o:curves('M 400 340 C 620 340 620 690 400 690 C 180 690 180 340 400 340')
+}
+const scriptUpper={
+ A:curves('M 62 606 C 89 760 190 694 284 511 L 500 110 L 525 602 C 530 731 630 706 714 552 M 157 478 C 240 451 437 449 600 467'),
+ E:curves('M 584 232 C 633 29 202 100 299 321 C 350 435 472 346 389 345 C 149 343 74 685 358 690 C 500 692 605 608 661 524'),
+ H:curves('M 77 239 C 182 45 365 45 300 253 L 166 690 M 126 466 C 229 399 516 441 585 361 M 634 110 L 499 597 C 457 748 627 701 723 536'),
+ L:curves('M 111 474 C 366 477 683 104 468 110 C 302 115 374 661 169 686 C 39 701 131 552 339 634 C 531 711 604 726 722 536'),
+ M:curves('M 35 265 C 134 77 260 46 227 235 L 100 690 L 254 119 L 340 630 L 650 117 L 541 596 C 509 744 681 703 760 524'),
+ O:curves('M 517 133 C 298 16 21 635 304 687 C 597 742 768 158 517 133 C 405 117 399 336 712 240')
+}
+const scriptLower={
+ a:curves('M 80 590 C 207 512 272 298 458 352 C 241 262 106 678 290 687 C 417 705 493 485 528 340 L 464 600 C 425 750 594 686 713 521'),
+ e:curves('M 74 588 C 246 514 501 506 497 396 C 490 255 224 377 254 560 C 284 751 539 720 707 521'),
+ h:curves('M 62 595 C 322 417 506 110 388 110 C 287 110 257 404 166 690 C 211 511 365 302 480 350 C 603 398 414 663 519 686 C 580 699 662 601 728 522'),
+ l:curves('M 117 602 C 394 406 611 110 476 110 C 343 110 180 679 378 689 C 484 694 590 601 669 520'),
+ m:curves('M 26 572 C 147 419 199 270 173 385 L 99 689 C 155 421 409 185 353 478 L 307 689 C 380 407 624 191 563 485 C 508 749 613 734 764 523'),
+ o:curves('M 77 570 C 227 472 273 315 426 345 C 218 312 131 686 326 690 C 528 695 621 355 426 345 C 332 345 411 529 689 412')
+}
+const forms=[paths,lower,scriptUpper,scriptLower]
+let mode=0
+function current(){return forms[mode]}
 // Measure length in both directions, independent of writing speed.
 function fractionNear(lines,target,r){
  let length=0,near=0
@@ -116,8 +163,8 @@ function fractionNear(lines,target,r){
  return length?near/length:0
 }
 function traceFeedback(goal,bounds){
- const ref=paths[goal],radius=level().px*c.width/c.getBoundingClientRect().width
- if(bounds[1][1]<406)return 'Das ist ein '+goal+'! Schreib es noch grösser.'
+ const ref=current()[goal],radius=level().px*c.width/c.getBoundingClientRect().width
+ if(bounds[1][1]<.7*sample(ref).bounds[1][1])return 'Das ist ein '+goal+'! Schreib es noch grösser.'
  if(fractionNear(strokes,ref,radius)<level().coverage)return 'Bleib noch näher an der grauen Linie.'
  if(fractionNear(ref,strokes,radius)<level().coverage)return 'Fahr auch den Rest der grauen Linie nach.'
  return ''
@@ -125,19 +172,40 @@ function traceFeedback(goal,bounds){
 function draw(){
  ctx.clearRect(0,0,800,800);ctx.lineCap=ctx.lineJoin='round'
  ctx.lineWidth=2;ctx.strokeStyle='#ddd'
- for(let y of [110,690]){ctx.beginPath();ctx.moveTo(34,y);ctx.lineTo(766,y);ctx.stroke()}
+ for(let y of (mode%2?[110,340,690]:[110,690])){ctx.beginPath();ctx.moveTo(34,y);ctx.lineTo(766,y);ctx.stroke()}
  if(guide.checked){
-  ctx.strokeStyle='#d4d4d4';ctx.lineWidth=30;for(const line of paths[$('goal').textContent]){ctx.beginPath();ctx.moveTo(...line[0]);for(const p of line)ctx.lineTo(...p);ctx.stroke()}
+  ctx.strokeStyle='#d4d4d4';ctx.lineWidth=30;for(const line of current()[$('goal').textContent]){ctx.beginPath();ctx.moveTo(...line[0]);for(const p of line)ctx.lineTo(...p);ctx.stroke()}
  }
- ctx.lineWidth=15;ctx.strokeStyle='#202020'
+ ctx.lineWidth=20;ctx.strokeStyle='#202020'
  for(let s of strokes){ctx.beginPath();ctx.moveTo(...s[0]);for(let p of s)ctx.lineTo(...p);ctx.stroke()}
 }
 function reset(){pointer=null;strokes=[];draw();$('msg').textContent=''}
+const modeNames=['Druckschrift gross','Druckschrift klein','Schreibschrift gross','Schreibschrift klein']
+function chooseMode(i){
+ const letter=$('goal').textContent.toUpperCase()
+ mode=i
+ for(const [n,b] of Array.from($('modes').children).entries())b.setAttribute('aria-pressed',n===i)
+ const keys=Object.keys(current())
+ Array.from($('letters').children).forEach((b,n)=>{
+  b.textContent=keys[n]
+  b.setAttribute('aria-pressed',keys[n].toUpperCase()===letter)
+ })
+ $('goal').textContent=i%2?letter.toLowerCase():letter
+ reset()
+}
+forms.forEach((set,i)=>{
+ const b=document.createElement('button')
+ b.setAttribute('aria-label',modeNames[i])
+ const d=(set.A||set.a).map(line=>'M'+line.map(p=>p.map(Math.round).join(' ')).join(' L')).join(' ')
+ b.innerHTML='<svg aria-hidden="true" viewBox="0 0 800 800"><path d="'+d+'" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="44" fill="none"/></svg>'+(i<2?'Druck':'Schreib')
+ b.onclick=()=>{if(i!==mode)chooseMode(i)}
+ $('modes').append(b)
+})
 for(let letter in shapes){
  let b=document.createElement('button');b.textContent=letter;$('letters').append(b)
- b.onclick=()=>{if(b.getAttribute('aria-pressed')==='true')return;for(let el of $('letters').children)el.setAttribute('aria-pressed',el===b);$('goal').textContent=letter;reset()}
+ b.onclick=()=>{if(b.getAttribute('aria-pressed')==='true')return;for(let el of $('letters').children)el.setAttribute('aria-pressed',el===b);$('goal').textContent=b.textContent;reset()}
 }
-$('letters').firstChild.click()
+chooseMode(0)
 function add(e){
  if(e.pointerId!==pointer)return
  let r=c.getBoundingClientRect()
@@ -160,6 +228,7 @@ function sample(lines){
  return {out,bounds}
 }
 const templates=Object.entries(shapes).map(([k,s])=>[k,sample(s.split('|').map(l=>l.split(' ').map(p=>Array.from(p,Number)))).out])
+const matchSets=forms.map((set,i)=>i===0?templates:Object.entries(set).map(([key,lines])=>[key,sample(lines).out]))
 // Compare each letter against its best matching variant, independent of the goal.
 const variants={A:[],M:[],H:[]}
 for(const y of [.4,.5,.63])variants.H.push(sample([[[0,0],[0,1]],[[1,0],[1,1]],[[0,y],[1,y]]]).out)
@@ -191,11 +260,19 @@ $('check').onclick=()=>{
  let say=t=>$('msg').textContent=t
  if(!strokes.length)return say('Schreib zuerst ins Feld.')
  let {out,bounds}=sample(strokes)
- if(bounds.some(b=>b[1]<60))return say('Versuch es etwas grösser.')
+ if(bounds[1][1]<60||bounds[0][1]<60&&mode!==1)return say('Versuch es etwas grösser.')
+ if(mode===1&&bounds[0][1]<.13*bounds[1][1]){
+  const length=strokes.reduce((sum,line)=>line.reduce((n,p,i)=>i?n+Math.hypot(p[0]-line[i-1][0],p[1]-line[i-1][1]):n,sum),0)
+  if(length<bounds[1][1]*.85||length>bounds[1][1]*1.7)return say('Versuch einen geraden Strich.')
+  if($('goal').textContent!=='l')return say('Ich sehe eher ein l. Versuch es noch einmal.')
+  if(guide.checked){const hint=traceFeedback('l',bounds);if(hint)return say(hint)}
+  return say('Gut gemacht! Ich erkenne ein l.')
+ }
+ if(bounds[0][1]<1)return say('Versuch es etwas grösser.')
  let cost=t=>distance(out,t)+distance(t,out)
- let scores=templates.map(([k,t])=>{
+ let scores=matchSets[mode].map(([k,t])=>{
   let score=cost(t)
-  for(const v of variants[k]||[])score=Math.min(score,cost(v)+.006)
+  for(const v of (mode===0?variants[k]||[]:[]))score=Math.min(score,cost(v)+.006)
   return [k,score]
  }).sort((a,b)=>a[1]-b[1])
  let [[k,d],[,next]]=scores
