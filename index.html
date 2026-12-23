@@ -1,0 +1,76 @@
+<!doctype html><html lang="de-CH"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes"><title>Schreibtest</title>
+<style>
+body{font:17px system-ui;color:#202020;margin:0;background:#fafafa;text-align:center}
+main{max-width:520px;margin:auto;padding:18px}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header{font-size:13px;border-bottom:1px solid #ccc;padding-bottom:14px;color:#555}
+h1{font-size:26px;margin:18px 0}
+button{font:600 18px system-ui;padding:12px 6px;background:white;color:inherit;border:1px solid #aaa;border-radius:12px;flex:1;touch-action:manipulation}
+button[aria-pressed=true],#check{background:#222;color:white;border-color:#222}
+canvas{display:block;background:white;outline:2px solid;border-radius:16px;width:min(100%,47vh,390px);height:auto;margin:20px auto 14px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+p{min-height:26px;margin:12px 0}
+footer{font-size:14px;color:#555;margin:18px auto}
+</style>
+<main><header><b>SCHREIBTEST · 01</b><span id="state">Online-Test</span></header>
+<h1>Schreib ein <span id="goal">A</span></h1>
+<nav id="letters" aria-label="Buchstaben"></nav>
+<canvas width="800" height="800" aria-label="Schreibfeld"></canvas>
+<p id="msg" role="status"></p>
+<nav><button id="undo">Zurück</button><button id="clearAll">Löschen</button><button id="check">Prüfen</button></nav>
+<footer>Schreib mit dem Finger oder Stift. Deine Striche bleiben auf diesem Gerät und verschwinden beim Neuladen.</footer></main>
+<script>
+const $=id=>document.getElementById(id), c=document.querySelector('canvas'),ctx=c.getContext('2d')
+const shapes={A:'09 50 99|27 87',E:'90 00 09 99|05 75',H:'00 09|90 99|05 95',L:'00 09 99',M:'09 00 56 90 99',O:'50 20 02 07 29 79 97 92 70 50'}
+let strokes=[],pointer=null
+function draw(){
+ ctx.clearRect(0,0,800,800);ctx.lineCap=ctx.lineJoin='round'
+ ctx.lineWidth=2;ctx.strokeStyle='#ddd'
+ for(let y of [110,690]){ctx.beginPath();ctx.moveTo(34,y);ctx.lineTo(766,y);ctx.stroke()}
+ ctx.lineWidth=15;ctx.strokeStyle='#202020'
+ for(let s of strokes){ctx.beginPath();ctx.moveTo(...s[0]);for(let p of s)ctx.lineTo(...p);ctx.stroke()}
+}
+function reset(){pointer=null;strokes=[];draw();$('msg').textContent=''}
+for(let letter in shapes){
+ let b=document.createElement('button');b.textContent=letter;$('letters').append(b)
+ b.onclick=()=>{for(let el of $('letters').children)el.setAttribute('aria-pressed',el===b);$('goal').textContent=letter;reset()}
+}
+$('letters').firstChild.click()
+function add(e){
+ if(e.pointerId!==pointer)return
+ let r=c.getBoundingClientRect()
+ strokes.at(-1).push([(e.clientX-r.left)*800/r.width,(e.clientY-r.top)*800/r.height]);draw()
+}
+c.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;c.setPointerCapture(pointer);$('msg').textContent='';strokes.push([]);add(e)}
+c.onpointermove=add
+c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{if(e.pointerId===pointer)pointer=null}
+$('clearAll').onclick=reset
+$('undo').onclick=()=>{pointer=null;strokes.pop();draw();$('msg').textContent=''}
+function sample(lines){
+ let points=lines.flat(),bounds=[0,1].map(i=>{let values=points.map(p=>p[i]);let low=Math.min(...values);return [low,Math.max(...values)-low]})
+ let norm=p=>p.map((v,i)=>(v-bounds[i][0])/(bounds[i][1]||1))
+ let out=[]
+ for(let line of lines){
+ let a=norm(line[0]);out.push(a)
+ for(let p of line.slice(1)){let b=norm(p),dx=b[0]-a[0],dy=b[1]-a[1],n=Math.ceil(Math.hypot(dx,dy)*32)
+ for(let j=1;j<=n;j++)out.push([a[0]+dx*j/n,a[1]+dy*j/n]);a=b}
+ }
+ return {out,bounds}
+}
+const templates=Object.entries(shapes).map(([k,s])=>[k,sample(s.split('|').map(l=>l.split(' ').map(p=>Array.from(p,Number)))).out])
+function distance(a,b){
+ let sum=0
+ for(let [x,y] of a){let d=2;for(let [u,v] of b)d=Math.min(d,(u-x)**2+(v-y)**2);sum+=Math.sqrt(d)}
+ return sum/a.length
+}
+$('check').onclick=()=>{
+ let say=t=>$('msg').textContent=t
+ if(!strokes.length)return say('Schreib zuerst ins Feld.')
+ let {out,bounds}=sample(strokes)
+ if(bounds.some(b=>b[1]<60))return say('Versuch es etwas grösser.')
+ let scores=templates.map(([k,t])=>[k,distance(out,t)+distance(t,out)]).sort((a,b)=>a[1]-b[1])
+ let [[k,d],[,next]]=scores
+ if(d>.21||next-d<.023)return say('Ich bin unsicher. Versuch es noch einmal.')
+ say(k===$('goal').textContent?'Gut gemacht! Ich erkenne ein '+k+'.':'Ich sehe eher ein '+k+'. Versuch es noch einmal.')
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('state').textContent='Offline bereit'}).catch(()=>{$('state').textContent='Offline-Modus fehlt'})
+</script></html>
