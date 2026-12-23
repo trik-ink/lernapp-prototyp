@@ -18,17 +18,24 @@ label{gap:8px;min-height:44px;cursor:pointer;font-weight:600}
 #guide:checked:before{transform:translateX(20px)}
 @media(max-width:390px){h1{font-size:21px}}
 @media(max-height:680px){main{padding:8px 16px}h1{margin:6px 0}canvas{margin:12px auto;width:min(100%,47vh)}}
-#tolerance{width:100%;min-width:60px;height:40px;accent-color:#202020}
-#settings{margin-top:10px;font-size:15px;font-weight:500;white-space:nowrap}
-#amount{min-width:54px;text-align:right;font-variant-numeric:tabular-nums}
+#settings{margin:12px auto 0;max-width:390px}
+#settings div{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#555}
+#amount{font-weight:700;font-size:17px;color:#222}
+#tolerance{display:block;width:100%;height:44px;accent-color:#222;margin:0;cursor:pointer;touch-action:pan-y}
+#tolerance::-webkit-slider-thumb{transform:scale(1.4)}
+canvas{margin-top:6px;width:min(100%,calc(100svh - 355px),390px);min-width:min(230px,100%)}
+@media(max-height:680px){canvas{width:min(100%,max(215px,calc(100svh - 295px)))}}
 </style>
-<main><header><b>SCHREIBTEST · 04</b><span id="state">Online-Test</span></header>
+<main><header><b>SCHREIBTEST · 05</b><span id="state">Online-Test</span></header>
 <div class="row"><h1>Schreib ein <span id="goal">A</span></h1><label><input id="guide" type="checkbox" checked> Vorlage</label></div>
 <nav id="letters" aria-label="Buchstaben"></nav>
+<section id="settings" aria-label="Schwierigkeit">
+<div><span>Leicht</span><output id="amount" for="tolerance"></output><span>Schwer</span></div>
+<input id="tolerance" type="range" min="1" max="5" step="1" value="1" aria-label="Schwierigkeit beim Nachfahren">
+</section>
 <canvas width="800" height="800" aria-label="Schreibfeld"></canvas>
 <p id="msg" role="status"></p>
 <nav><button id="undo">Zurück</button><button id="clearAll">Löschen</button><button id="check">Prüfen</button></nav>
-<label id="settings">Toleranz <input id="tolerance" type="range" min="5" max="40" step="1" value="20" aria-label="Toleranz in Pixeln"><output id="amount" for="tolerance">20 px</output></label>
 <footer>Schreib mit dem Finger oder Stift. Deine Striche bleiben auf diesem Gerät und verschwinden beim Neuladen.</footer></main>
 <script>
 const $=id=>document.getElementById(id), c=document.querySelector('canvas'),ctx=c.getContext('2d')
@@ -37,15 +44,25 @@ let strokes=[],pointer=null
 const guide=$('guide')
 const preference='schreibtest.v2.vorlage'
 try{guide.checked=localStorage.getItem(preference)!=='aus'}catch{}
-const slider=$('tolerance'), toleranceKey='schreibtest.trace.px'
-slider.value='20'
+const slider=$('tolerance'), toleranceKey='schreibtest.trace.level'
+const levels=[
+ {name:'Sehr leicht',px:40,coverage:.65},
+ {name:'Leicht',px:30,coverage:.75},
+ {name:'Mittel',px:20,coverage:.80},
+ {name:'Schwer',px:15,coverage:.85},
+ {name:'Profi',px:10,coverage:.90}
+]
+const level=()=>levels[Number(slider.value)-1]
+slider.value='1'
 try{
  const saved=Number(localStorage.getItem(toleranceKey))
- if(Number.isInteger(saved)&&saved>=5&&saved<=40)slider.value=String(saved)
+ if(Number.isInteger(saved)&&saved>=1&&saved<=5)slider.value=String(saved)
 }catch{}
 function refreshControls(){
  slider.disabled=!guide.checked
- $('amount').textContent=guide.checked?slider.value+' px':'Aus'
+ $('settings').hidden=!guide.checked
+ $('amount').textContent='Stufe '+slider.value+' · '+level().name
+ slider.setAttribute('aria-valuetext',$('amount').textContent)
  $('msg').textContent=''
 }
 refreshControls()
@@ -99,10 +116,10 @@ function fractionNear(lines,target,r){
  return length?near/length:0
 }
 function traceFeedback(goal,bounds){
- const ref=paths[goal],radius=Number(slider.value)*c.width/c.getBoundingClientRect().width
+ const ref=paths[goal],radius=level().px*c.width/c.getBoundingClientRect().width
  if(bounds[1][1]<406)return 'Das ist ein '+goal+'! Schreib es noch grösser.'
- if(fractionNear(strokes,ref,radius)<.9)return 'Bleib noch näher an der grauen Linie.'
- if(fractionNear(ref,strokes,radius)<.9)return 'Fahr auch den Rest der grauen Linie nach.'
+ if(fractionNear(strokes,ref,radius)<level().coverage)return 'Bleib noch näher an der grauen Linie.'
+ if(fractionNear(ref,strokes,radius)<level().coverage)return 'Fahr auch den Rest der grauen Linie nach.'
  return ''
 }
 function draw(){
